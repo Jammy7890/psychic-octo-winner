@@ -1,6 +1,6 @@
 // AI Decorator - Geode glue: editor button, popup, HTTP, budget, cache, undo.
-// Target: Geode v6 / GD 2.2091 (also written to stay close to the v5 API).
-// All "thinking" lives in DecoEngine.hpp / Util.hpp, which are unit-tested outside the game.
+ // Target: Geode v6 / GD 2.2091 (also written to stay close to the v5 API).
+ // All "thinking" lives in DecoEngine.hpp / Util.hpp, which are unit-tested outside the game.
 
 #include <Geode/Geode.hpp>
 #include <Geode/modify/EditorPauseLayer.hpp>
@@ -18,12 +18,9 @@
 using namespace geode::prelude;
 
 namespace {
-
-// ---- last batch (for Undo / Re-roll) --------------------------------------
 Ref<CCArray> g_lastBatch;
-LevelEditorLayer* g_lastLayer = nullptr; // compared only, never dereferenced
+LevelEditorLayer* g_lastLayer = nullptr;
 
-// ---- settings ---------------------------------------------------------------
 deco::Settings engineSettings() {
     auto mod = Mod::get();
     deco::Settings s;
@@ -33,7 +30,6 @@ deco::Settings engineSettings() {
     return s;
 }
 
-// ---- daily budget (hosted providers only; a local model is unlimited) --------
 int64_t today() {
     using namespace std::chrono;
     return duration_cast<hours>(system_clock::now().time_since_epoch()).count() / 24;
@@ -50,9 +46,7 @@ void spendOne() {
     mod->setSavedValue<int64_t>("usage-count", used + 1);
 }
 
-// ---- plan cache: identical request = free ----------------------------------------
 std::string cacheId(std::string const& s) { return std::to_string(std::hash<std::string>{}(s)); }
-
 std::string cacheGet(std::string const& id) {
     return Mod::get()->getSavedValue<std::string>("plan-" + id, std::string());
 }
@@ -65,7 +59,7 @@ void cachePut(std::string const& id, std::string const& plan) {
         else cur += c;
     }
     keys.push_back(id);
-    while (keys.size() > 40) { // keep only the 40 newest plans
+    while (keys.size() > 40) {
         mod->setSavedValue<std::string>("plan-" + keys.front(), std::string());
         keys.erase(keys.begin());
     }
@@ -75,7 +69,6 @@ void cachePut(std::string const& id, std::string const& plan) {
     mod->setSavedValue<std::string>("plan-index", out);
 }
 
-// ---- read the open level into a compact summary --------------------------------------
 deco::LevelInfo gatherLevel(LevelEditorLayer* lel) {
     struct P { float x, y; bool solid; };
     std::vector<P> pts;
@@ -112,15 +105,11 @@ deco::LevelInfo gatherLevel(LevelEditorLayer* lel) {
     return info;
 }
 
-// ---- the popup --------------------------------------------------------------------------
 class DecoratePopup : public Popup {
 public:
     static DecoratePopup* create(LevelEditorLayer* lel) {
         auto ret = new DecoratePopup();
-        if (ret->init(lel)) {
-            ret->autorelease();
-            return ret;
-        }
+        if (ret->init(lel)) { ret->autorelease(); return ret; }
         delete ret;
         return nullptr;
     }
@@ -130,7 +119,7 @@ protected:
     TextInput* m_input = nullptr;
     CCLabelBMFont* m_status = nullptr;
     CCLabelBMFont* m_info = nullptr;
-    async::TaskHolder<web::WebResponse> m_task; // destroyed with the popup => cancels a pending request
+    async::TaskHolder<web::WebResponse> m_task;
     std::string m_lastPlan;
     bool m_busy = false;
 
@@ -173,16 +162,12 @@ protected:
     }
 
     void setStatus(std::string const& s) { m_status->setString(s.c_str()); }
-
     void refreshInfo() {
         auto mod = Mod::get();
         auto url = mod->getSettingValue<std::string>("api-base-url");
-        if (util::isLocalUrl(url)) {
-            m_info->setString("Local model: unlimited use, no credits.");
-        } else {
-            m_info->setString(fmt::format("Hosted model: {}/{} AI requests used today. Re-roll is free.",
-                                          usedToday(), mod->getSettingValue<int64_t>("daily-cap")).c_str());
-        }
+        if (util::isLocalUrl(url)) m_info->setString("Local model: unlimited use, no credits.");
+        else m_info->setString(fmt::format("Hosted model: {}/{} AI requests used today. Re-roll is free.",
+            usedToday(), mod->getSettingValue<int64_t>("daily-cap")).c_str());
     }
 
     void onGo(CCObject*) {
@@ -196,38 +181,33 @@ protected:
         auto summary = deco::describeLevel(info);
         auto id = cacheId(model + "|" + prompt + "|" + summary);
 
-        // 1) identical request seen before -> reuse the plan, zero cost
         auto cached = cacheGet(id);
-        if (!cached.empty()) {
-            applyPlan(cached, false);
-            return;
-        }
+        if (!cached.empty()) { applyPlan(cached, false); return; }
 
-        // 2) hosted providers: enforce the daily cap before spending anything
         auto url = mod->getSettingValue<std::string>("api-base-url");
         bool local = util::isLocalUrl(url);
         if (!local) {
             auto cap = mod->getSettingValue<int64_t>("daily-cap");
-            if (usedToday() >= cap) {
+            if (usedToday() >= cap)
                 return setStatus("Daily AI limit reached. Re-roll is free, or raise the limit in settings.");
-            }
             spendOne();
             refreshInfo();
         }
 
-        // 3) ask the model (one small request; the engine does the heavy lifting locally)
         while (!url.empty() && url.back() == '/') url.pop_back();
         auto st = engineSettings();
-        auto body = util::chatBody(
-            model, deco::systemPrompt(st), "Level: " + summary + "\nDecorate as: " + prompt,
-            (int)mod->getSettingValue<int64_t>("max-tokens"), mod->getSettingValue<double>("temperature"));
+        auto body = util::chatBody(model, deco::systemPrompt(st),
+            "Level: " + summary + "\nDecorate as: " + prompt,
+            (int)mod->getSettingValue<int64_t>("max-tokens"),
+            mod->getSettingValue<double>("temperature"));
 
         web::WebRequest req;
         req.header("Content-Type", "application/json");
         auto key = mod->getSettingValue<std::string>("api-key");
         if (!key.empty()) req.header("Authorization", "Bearer " + key);
         req.bodyString(body);
-        req.timeout(std::chrono::seconds(120));
+        // Use Geode's default request timeout. std::chrono::seconds is not
+        // implicitly convertible to asp::Duration in Geode SDK v6.
 
         m_busy = true;
         setStatus("Asking the model... (local models can take a while)");
@@ -247,7 +227,7 @@ protected:
         }
         auto plan = util::chatContent(text);
         if (plan.empty()) return setStatus("The model returned an empty reply. Try again or raise max tokens.");
-        if (applyPlan(plan, false)) cachePut(id, plan); // only cache plans that actually worked
+        if (applyPlan(plan, false)) cachePut(id, plan);
     }
 
     bool applyPlan(std::string const& plan, bool replacePrevious) {
@@ -262,12 +242,11 @@ protected:
         g_lastBatch = created;
         g_lastLayer = m_lel;
         m_lastPlan = plan;
-        setStatus(fmt::format("Added {} objects + {} color triggers{}. Playtest to see colors.", rep.placed,
-                              rep.triggers, rep.scaledDown ? " (thinned to your cap)" : ""));
+        setStatus(fmt::format("Added {} objects + {} color triggers{}. Playtest to see colors.",
+            rep.placed, rep.triggers, rep.scaledDown ? " (thinned to your cap)" : ""));
         return true;
     }
 
-    // returns how many objects were removed
     int removeLast() {
         if (!g_lastBatch || g_lastLayer != m_lel) return 0;
         int n = 0;
@@ -281,36 +260,30 @@ protected:
     void onReroll(CCObject*) {
         if (m_busy) return;
         if (m_lastPlan.empty()) return setStatus("Nothing to re-roll yet. Press Decorate first.");
-        applyPlan(m_lastPlan, true); // same AI plan, new random layout: costs nothing
+        applyPlan(m_lastPlan, true);
     }
-
     void onUndo(CCObject*) {
         if (m_busy) return;
         int n = removeLast();
         setStatus(n ? fmt::format("Removed {} objects.", n) : std::string("Nothing to undo."));
     }
 };
-
 } // namespace
 
-// ---- editor pause menu button ------------------------------------------------------------
 class $modify(AIDecoPauseLayer, EditorPauseLayer) {
     bool init(LevelEditorLayer* lel) {
         if (!EditorPauseLayer::init(lel)) return false;
-
         auto menu = CCMenu::create();
         menu->setID("ai-decorator-menu"_spr);
         auto btn = CCMenuItemSpriteExtra::create(ButtonSprite::create("AI Decorate"), this,
-                                                 menu_selector(AIDecoPauseLayer::onAIDecorate));
+            menu_selector(AIDecoPauseLayer::onAIDecorate));
         btn->setScale(0.8f);
         menu->addChild(btn);
-        // Bottom-right corner. If it overlaps another button in your setup, change these numbers.
         auto win = CCDirector::get()->getWinSize();
         menu->setPosition({win.width - 75.f, 28.f});
         this->addChild(menu);
         return true;
     }
-
     void onAIDecorate(CCObject*) {
         if (auto popup = DecoratePopup::create(m_editorLayer)) popup->show();
     }
