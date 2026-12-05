@@ -6,7 +6,8 @@ set(CMAKE_CXX_VISIBILITY_PRESET hidden)
 
 project(AIDecorator VERSION 1.0.0)
 
-file(GLOB SOURCES src/*.cpp)
+# The project source files currently live in the repository root.
+file(GLOB SOURCES CONFIGURE_DEPENDS *.cpp)
 add_library(${PROJECT_NAME} SHARED ${SOURCES})
 
 if (NOT DEFINED ENV{GEODE_SDK})
