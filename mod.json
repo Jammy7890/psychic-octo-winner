@@ -1,0 +1,72 @@
+{
+	"geode": "6.0.0",
+	"gd": {
+		"win": "2.2091",
+		"android": "2.2091",
+		"mac": "2.2091",
+		"ios": "2.2091"
+	},
+	"version": "v1.0.0",
+	"id": "local.ai-decorator",
+	"name": "AI Decorator",
+	"developer": "Anonymous",
+	"description": "Describe a theme in the editor and get a decorated level. Built to be cheap: runs on a free local model, and the AI only writes a tiny plan.",
+	"settings": {
+		"api-base-url": {
+			"type": "string",
+			"name": "API URL",
+			"description": "Any OpenAI-compatible endpoint (without /chat/completions). Default is a local Ollama server: free and unlimited.",
+			"default": "http://localhost:11434/v1"
+		},
+		"api-key": {
+			"type": "string",
+			"name": "API Key",
+			"description": "Leave empty for a local model. Stored in plain text in the mod's save file.",
+			"default": ""
+		},
+		"model": {
+			"type": "string",
+			"name": "Model",
+			"description": "Model name as your provider spells it.",
+			"default": "qwen2.5:7b-instruct"
+		},
+		"max-tokens": {
+			"type": "int",
+			"name": "Max reply tokens",
+			"description": "Upper bound on the AI reply. A plan is ~200-400 tokens, so keeping this low caps your cost.",
+			"default": 600,
+			"min": 100,
+			"max": 4000
+		},
+		"temperature": {
+			"type": "float",
+			"name": "Creativity",
+			"description": "Higher = more adventurous plans.",
+			"default": 0.8,
+			"min": 0,
+			"max": 1.5
+		},
+		"max-objects": {
+			"type": "int",
+			"name": "Max decoration objects",
+			"description": "Hard cap per run. Big plans are thinned evenly to fit. Lower this if the editor lags.",
+			"default": 800,
+			"min": 50,
+			"max": 3000
+		},
+		"daily-cap": {
+			"type": "int",
+			"name": "Daily AI request cap",
+			"description": "Only applies to hosted (non-local) providers, so a free tier or a prepaid balance cannot run out by accident.",
+			"default": 20,
+			"min": 1,
+			"max": 1000
+		},
+		"extra-objects": {
+			"type": "string",
+			"name": "Extra objects",
+			"description": "Extra object names the AI may use, as name=id pairs. Example: tree=1011, cloud=1012. IDs are not verified, so use decoration IDs you know.",
+			"default": ""
+		}
+	}
+}
