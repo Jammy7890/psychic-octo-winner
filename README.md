@@ -10,28 +10,36 @@ Targets **Geode v6.0.0 / GD 2.2091** (current stable when this was written).
 
 | Design choice | Effect |
 |---|---|
-| Default provider is a **local model** (Ollama) | Free and unlimited. No account, no balance. |
+| Default setup uses a **free-tier model** (Gemini Flash-Lite) | No billing needed. Keep billing off and nothing can charge you. |
 | The AI writes a plan of ~5-15 short lines, **not objects** | ~300 output tokens per run. The mod expands the plan locally into up to thousands of objects. |
 | **Re-roll (free)** | Same plan, new random layout, zero requests. |
 | **Plan cache** (last 40) | Same prompt on the same level = reused plan, zero requests. |
-| **Daily request cap** (default 20) for hosted providers | A free tier or prepaid balance can't be drained by accident. Ignored for local models. |
-| `max_tokens` cap, tiny static system prompt | Hard ceiling on cost per request; prefix-caching providers bill the repeated part cheaply. |
+| **Daily request cap** (default 50) | A free tier or prepaid balance can't be drained by accident. |
+| `max_tokens` cap, tiny static system prompt | Hard ceiling on cost per request. |
 
-## Setup
+## Setup (Gemini, free tier)
 
-### Option A - local, free forever (recommended)
-1. Install [Ollama](https://ollama.com), then run `ollama pull qwen2.5:7b-instruct` (or `qwen2.5:3b-instruct` on weak PCs).
-2. Leave the mod settings at their defaults. Done.
-3. Phones can't reach `localhost`. Run Ollama on a PC with `OLLAMA_HOST=0.0.0.0` and put that PC's LAN address in the **API URL** setting.
+1. Open <https://aistudio.google.com/apikey> and sign in with a Google account.
+2. Click **Create API key** and copy it. Don't enable billing; the free tier needs none.
+3. In Geometry Dash: Geode button on the main menu > **AI Decorator** > settings, then set:
+   - **API URL**: `https://generativelanguage.googleapis.com/v1beta/openai` (already the default)
+   - **API Key**: paste your key
+   - **Model**: `gemini-3.5-flash-lite` (already the default). If Google retires it, use another Flash-Lite model such as `gemini-3.1-flash-lite`.
+4. Open a level in the editor > pause > **AI Decorate** > type a theme > **Decorate**.
 
-### Option B - hosted, any OpenAI-compatible API
-Set **API URL**, **API Key**, **Model** in the mod settings. Base URLs for common providers:
+Free-tier limits are per Google project and per model, change without notice, and reset at midnight Pacific.
+Reports in late 2026 put Flash-Lite at roughly 10-15 requests/minute and ~500/day, with the bigger Flash models far lower
+(~20/day). Your real numbers are on the Rate limits page in AI Studio. If you hit a limit, the mod says so; Re-roll still works.
 
-- OpenRouter: `https://openrouter.ai/api/v1` (pick a model whose name ends in `:free`)
+**Empty replies?** Newer Gemini models "think" before answering and that uses up the token budget. Raise **Max reply tokens**
+(try 3000) or set **Reasoning effort** to `low`.
+
+### Other providers
+Anything OpenAI-compatible works: set API URL, key and model. Examples (check their current free-tier terms):
+
+- OpenRouter: `https://openrouter.ai/api/v1` (models ending in `:free`)
 - Groq: `https://api.groq.com/openai/v1`
-- Gemini: `https://generativelanguage.googleapis.com/v1beta/openai`
-
-Free tiers and their limits change; check the provider's current terms. The daily cap above is your safety net.
+- Local Ollama (free, but slow on most PCs): `http://localhost:11434/v1`, key empty, model e.g. `qwen2.5:7b` after `ollama pull qwen2.5:7b`
 
 ## Building the `.geode` file
 

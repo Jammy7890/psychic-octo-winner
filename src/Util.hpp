@@ -29,7 +29,6 @@ inline std::string jsonEscape(const std::string& s) {
     return o;
 }
 
-// Finds  "key" : "value"  at/after `from`; returns the decoded string ("" if absent or null).
 inline std::string jsonString(const std::string& s, const std::string& key, size_t from = 0) {
     const std::string needle = "\"" + key + "\"";
     size_t p = s.find(needle, from);
@@ -62,20 +61,18 @@ inline std::string jsonString(const std::string& s, const std::string& key, size
                     default: out += e;
                 }
             }
-            return out; // unterminated string: return what we have
+            return out;
         }
         p = s.find(needle, p + 1);
     }
     return "";
 }
 
-// OpenAI-style reply: {"choices":[{"message":{"role":"assistant","content":"..."}}]}
 inline std::string chatContent(const std::string& body) {
     size_t m = body.find("\"message\"");
     return jsonString(body, "content", m == std::string::npos ? 0 : m);
 }
 
-// "tree=1011, cloud=1012" -> {tree:1011, cloud:1012}; names are lowercase a-z0-9_
 inline std::unordered_map<std::string, int> parseExtras(const std::string& s) {
     std::unordered_map<std::string, int> out;
     std::string item;
@@ -83,7 +80,6 @@ inline std::unordered_map<std::string, int> parseExtras(const std::string& s) {
         size_t eq = item.find('=');
         if (eq != std::string::npos && eq > 0) {
             std::string name = item.substr(0, eq), num = item.substr(eq + 1);
-            // trim ends only: "bad name" (inner space) must stay invalid
             auto trimEnds = [](std::string& t) {
                 size_t a = 0, b = t.size();
                 while (a < b && std::isspace((unsigned char)t[a])) ++a;
@@ -113,7 +109,6 @@ inline bool isLocalUrl(const std::string& u) {
            u.find("[::1]") != std::string::npos;
 }
 
-// 0.8 -> "0.80" without depending on the C locale
 inline std::string decimal2(double v) {
     if (v < 0) v = 0;
     long long x = (long long)(v * 100.0 + 0.5);
@@ -130,11 +125,36 @@ inline std::string trim(const std::string& s) {
 }
 
 inline std::string chatBody(const std::string& model, const std::string& system, const std::string& user,
-                            int maxTokens, double temperature) {
+                            int maxTokens, double temperature, const std::string& reasoningEffort = "") {
+    std::string effort;
+    for (char c : reasoningEffort) if (std::isalnum((unsigned char)c)) effort += (char)std::tolower((unsigned char)c);
+    std::string extra = effort.empty() ? "" : ",\"reasoning_effort\":\"" + effort + "\"";
     return "{\"model\":\"" + jsonEscape(model) + "\",\"messages\":[{\"role\":\"system\",\"content\":\"" +
            jsonEscape(system) + "\"},{\"role\":\"user\",\"content\":\"" + jsonEscape(user) +
            "\"}],\"temperature\":" + decimal2(temperature) + ",\"max_tokens\":" + std::to_string(maxTokens) +
-           ",\"stream\":false}";
+           extra + ",\"stream\":false}";
+}
+
+inline std::string httpError(int code, const std::string& serverMsg) {
+    if (code <= 0) return "Could not reach the server. Check the API URL and your internet connection.";
+    if (code == 401 || code == 403) return "The API key was rejected. Check the key and API URL in the mod settings.";
+    if (code == 404) return "Model or URL not found. Check the Model name and API URL in the mod settings.";
+    if (code == 429) return "Rate limit hit. Free tiers allow only a few requests per minute and a daily total. Wait a minute, or use Re-roll (free).";
+    return "Request failed (" + std::to_string(code) + "): " + serverMsg.substr(0, 110);
+}
+
+inline std::string wrap(const std::string& s, size_t width) {
+    std::string out, line;
+    size_t i = 0;
+    while (i < s.size()) {
+        size_t j = s.find(' ', i);
+        std::string word = s.substr(i, j == std::string::npos ? std::string::npos : j - i);
+        if (!line.empty() && line.size() + 1 + word.size() > width) { out += line + "\n"; line.clear(); }
+        line += (line.empty() ? "" : " ") + word;
+        if (j == std::string::npos) break;
+        i = j + 1;
+    }
+    return out + line;
 }
 
 } // namespace util

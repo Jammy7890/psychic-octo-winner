@@ -1,21 +1,16 @@
 cmake_minimum_required(VERSION 3.21)
 set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
-
-# iOS builds target physical devices and must use arm64 only.
-# macOS builds include both Apple Silicon and Intel architectures.
 if ("${CMAKE_SYSTEM_NAME}" STREQUAL "iOS" OR IOS)
     set(CMAKE_OSX_ARCHITECTURES "arm64")
 else()
     set(CMAKE_OSX_ARCHITECTURES "arm64;x86_64")
 endif()
-
 set(CMAKE_CXX_VISIBILITY_PRESET hidden)
 
 project(AIDecorator VERSION 1.0.0)
 
-# The project source files currently live in the repository root.
-file(GLOB SOURCES CONFIGURE_DEPENDS *.cpp)
+file(GLOB SOURCES src/*.cpp)
 add_library(${PROJECT_NAME} SHARED ${SOURCES})
 
 if (NOT DEFINED ENV{GEODE_SDK})

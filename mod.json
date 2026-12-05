@@ -15,28 +15,34 @@
 		"api-base-url": {
 			"type": "string",
 			"name": "API URL",
-			"description": "Any OpenAI-compatible endpoint (without /chat/completions). Default is a local Ollama server: free and unlimited.",
-			"default": "http://localhost:11434/v1"
+			"description": "Any OpenAI-compatible endpoint (without /chat/completions). Default is Google's Gemini API, which has a free tier. For a local Ollama server use http://localhost:11434/v1",
+			"default": "https://generativelanguage.googleapis.com/v1beta/openai"
 		},
 		"api-key": {
 			"type": "string",
 			"name": "API Key",
-			"description": "Leave empty for a local model. Stored in plain text in the mod's save file.",
+			"description": "Your API key (for Gemini: get one free at aistudio.google.com/apikey). Leave empty only for a local model. Stored in plain text in the mod's save file.",
 			"default": ""
 		},
 		"model": {
 			"type": "string",
 			"name": "Model",
-			"description": "Model name as your provider spells it.",
-			"default": "qwen2.5:7b-instruct"
+			"description": "Model name exactly as your provider spells it. Free-tier Gemini Flash-Lite models work well here.",
+			"default": "gemini-3.5-flash-lite"
 		},
 		"max-tokens": {
 			"type": "int",
 			"name": "Max reply tokens",
-			"description": "Upper bound on the AI reply. A plan is ~200-400 tokens, so keeping this low caps your cost.",
-			"default": 600,
+			"description": "Upper bound on the AI reply. A plan is ~200-400 tokens, but 'thinking' models spend tokens before answering, so leave headroom.",
+			"default": 1500,
 			"min": 100,
-			"max": 4000
+			"max": 8000
+		},
+		"reasoning-effort": {
+			"type": "string",
+			"name": "Reasoning effort (optional)",
+			"description": "Leave empty normally. If a thinking model keeps returning empty replies, try: low. Not every provider accepts this field.",
+			"default": ""
 		},
 		"temperature": {
 			"type": "float",
@@ -57,8 +63,8 @@
 		"daily-cap": {
 			"type": "int",
 			"name": "Daily AI request cap",
-			"description": "Only applies to hosted (non-local) providers, so a free tier or a prepaid balance cannot run out by accident.",
-			"default": 20,
+			"description": "Max AI requests per day (hosted providers only). Re-roll and cached repeats don't count. Protects a free tier or prepaid balance from being drained.",
+			"default": 50,
 			"min": 1,
 			"max": 1000
 		},

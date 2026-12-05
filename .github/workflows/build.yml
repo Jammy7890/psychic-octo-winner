@@ -32,7 +32,7 @@ jobs:
         shell: bash
         env:
           OWNER: ${{ github.repository_owner }}
-        run: node autofill-mod-json.js
+        run: node .github/scripts/autofill-mod-json.js
       - name: Build the mod
         uses: geode-sdk/build-geode-mod@main
         with:
