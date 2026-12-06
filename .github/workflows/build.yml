@@ -52,11 +52,15 @@ jobs:
           if not source_root.is_dir():
               raise RuntimeError("The uploaded archive does not contain ai-decorator/")
 
-          for item in source_root.iterdir():
-              destination = pathlib.Path(item.name)
+          for item in source_root.rglob("*"):
+              relative = item.relative_to(source_root)
+              if relative.as_posix() == ".github/workflows/build.yml":
+                  continue
+              destination = pathlib.Path(*relative.parts)
               if item.is_dir():
-                  shutil.copytree(item, destination, dirs_exist_ok=True)
+                  destination.mkdir(parents=True, exist_ok=True)
               else:
+                  destination.parent.mkdir(parents=True, exist_ok=True)
                   shutil.copy2(item, destination)
 
           shutil.rmtree(staging)
