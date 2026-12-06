@@ -5,6 +5,9 @@ on:
   push:
     branches: [main]
 
+permissions:
+  contents: write
+
 jobs:
   build:
     strategy:
@@ -28,6 +31,59 @@ jobs:
     runs-on: ${{ matrix.config.os }}
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
+      - name: Import uploaded source archive
+        shell: bash
+        run: |
+          python - <<'PYCODE'
+          import base64
+          import io
+          import pathlib
+          import shutil
+          import subprocess
+          import tarfile
+
+          archive_path = pathlib.Path("import-source.tar.xz.b64")
+          if not archive_path.exists():
+              print("No source archive to import.")
+              raise SystemExit(0)
+
+          encoded = archive_path.read_bytes()
+          archive_data = base64.b64decode(encoded)
+          staging = pathlib.Path(".import-staging")
+          if staging.exists():
+              shutil.rmtree(staging)
+          staging.mkdir()
+
+          with tarfile.open(fileobj=io.BytesIO(archive_data), mode="r:xz") as archive:
+              archive.extractall(staging)
+
+          source_root = staging / "ai-decorator"
+          if not source_root.is_dir():
+              raise RuntimeError("The uploaded archive does not contain ai-decorator/")
+
+          for item in source_root.iterdir():
+              destination = pathlib.Path(item.name)
+              if item.is_dir():
+                  shutil.copytree(item, destination, dirs_exist_ok=True)
+              else:
+                  shutil.copy2(item, destination)
+
+          shutil.rmtree(staging)
+          archive_path.unlink()
+
+          subprocess.run(["git", "add", "-A"], check=True)
+          diff = subprocess.run(["git", "diff", "--cached", "--quiet"])
+          if diff.returncode == 1:
+              subprocess.run(["git", "config", "user.name", "github-actions[bot]"], check=True)
+              subprocess.run(["git", "config", "user.email", "41898282+github-actions[bot]@users.noreply.github.com"], check=True)
+              subprocess.run(["git", "commit", "-m", "Import updated AI Decorator source"], check=True)
+              subprocess.run(["git", "push"], check=True)
+          elif diff.returncode != 0:
+              raise RuntimeError("Could not inspect staged changes")
+          PYCODE
       - name: Fill in mod id and developer from the repo owner
         shell: bash
         env:
