@@ -28,12 +28,13 @@ jobs:
           import subprocess
           import tarfile
 
-          archive_path = pathlib.Path("import-source.tar.xz.b64")
-          if not archive_path.exists():
+          chunks = sorted(pathlib.Path(".").glob("import-source.part-*"))
+          if not chunks:
               print("No source archive to import.")
               raise SystemExit(0)
 
-          archive_data = base64.b64decode(archive_path.read_bytes(), validate=True)
+          encoded = b"".join(path.read_bytes() for path in chunks)
+          archive_data = base64.b64decode(encoded, validate=True)
           staging = pathlib.Path(".import-staging")
           if staging.exists():
               shutil.rmtree(staging)
@@ -59,7 +60,8 @@ jobs:
                   shutil.copy2(item, destination)
 
           shutil.rmtree(staging)
-          archive_path.unlink()
+          for chunk in chunks:
+              chunk.unlink()
 
           subprocess.run(["git", "add", "-A"], check=True)
           diff = subprocess.run(["git", "diff", "--cached", "--quiet"])
