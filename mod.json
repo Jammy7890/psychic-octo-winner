@@ -27,38 +27,38 @@
 		"model": {
 			"type": "string",
 			"name": "Model",
-			"description": "Model name exactly as your provider spells it. Free-tier Gemini Flash-Lite models work well here.",
-			"default": "gemini-3.5-flash-lite"
+			"description": "One or more model names, comma-separated, best first. If a model is rate-limited, retired or gives an unusable reply, the next one is tried automatically. Defaults are Gemini models available on the free tier.",
+			"default": "gemini-3.8-flash, gemini-3.6-flash, gemini-3.5-flash-lite"
 		},
 		"max-tokens": {
 			"type": "int",
 			"name": "Max reply tokens",
-			"description": "Upper bound on the AI reply. A plan is ~200-400 tokens, but 'thinking' models spend tokens before answering, so leave headroom.",
-			"default": 1500,
-			"min": 100,
-			"max": 8000
+			"description": "Upper bound on the AI reply. Thinking models spend tokens before answering, so the mod always uses at least 3000, and retries with double if an answer is cut off.",
+			"default": 4000,
+			"min": 1000,
+			"max": 16000
 		},
 		"reasoning-effort": {
 			"type": "string",
-			"name": "Reasoning effort (optional)",
-			"description": "Leave empty normally. If a thinking model keeps returning empty replies, try: low. Not every provider accepts this field.",
-			"default": ""
+			"name": "Reasoning effort",
+			"description": "How hard thinking models think. 'low' is fast and cheap; try 'medium' or 'high' for fancier plans. Leave empty to omit. If a provider rejects it, the mod retries without it.",
+			"default": "low"
 		},
 		"temperature": {
 			"type": "float",
 			"name": "Creativity",
 			"description": "Higher = more adventurous plans.",
-			"default": 0.8,
+			"default": 0.9,
 			"min": 0,
 			"max": 1.5
 		},
 		"max-objects": {
 			"type": "int",
 			"name": "Max decoration objects",
-			"description": "Hard cap per run. Big plans are thinned evenly to fit. Lower this if the editor lags.",
-			"default": 800,
+			"description": "Hard cap per run. Plans are scaled to fit (default budget is about 16 objects per block of level length). Lower it if the editor or the level lags; More/Re-roll never exceed it.",
+			"default": 5000,
 			"min": 50,
-			"max": 3000
+			"max": 30000
 		},
 		"daily-cap": {
 			"type": "int",
@@ -67,6 +67,12 @@
 			"default": 50,
 			"min": 1,
 			"max": 1000
+		},
+		"use-cache": {
+			"type": "bool",
+			"name": "Reuse saved plans",
+			"description": "If you press Decorate with the exact same text on the same level, reuse the saved plan instead of asking the AI again. Turn off to always ask.",
+			"default": true
 		},
 		"extra-objects": {
 			"type": "string",
