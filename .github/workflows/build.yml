@@ -5,8 +5,78 @@ on:
   push:
     branches: [main]
 
+permissions:
+  contents: write
+
 jobs:
+  import:
+    name: Import uploaded source
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
+      - name: Import source archive once
+        shell: bash
+        run: |
+          python - <<'PYCODE'
+          import base64
+          import io
+          import pathlib
+          import shutil
+          import subprocess
+          import tarfile
+
+          chunks = sorted(pathlib.Path(".").glob("import-source.part-*"))
+          if not chunks:
+              print("No source archive to import.")
+              raise SystemExit(0)
+
+          encoded = b"".join(path.read_bytes() for path in chunks)
+          archive_data = base64.b64decode(encoded, validate=True)
+          staging = pathlib.Path(".import-staging")
+          if staging.exists():
+              shutil.rmtree(staging)
+          staging.mkdir()
+
+          with tarfile.open(fileobj=io.BytesIO(archive_data), mode="r:xz") as archive:
+              root = staging.resolve()
+              for member in archive.getmembers():
+                  target = (staging / member.name).resolve()
+                  if target != root and root not in target.parents:
+                      raise RuntimeError(f"Unsafe archive path: {member.name}")
+              archive.extractall(staging)
+
+          source_root = staging / "ai-decorator"
+          if not source_root.is_dir():
+              raise RuntimeError("The uploaded archive does not contain ai-decorator/")
+
+          for item in source_root.iterdir():
+              destination = pathlib.Path(item.name)
+              if item.is_dir():
+                  shutil.copytree(item, destination, dirs_exist_ok=True)
+              else:
+                  shutil.copy2(item, destination)
+
+          shutil.rmtree(staging)
+          for chunk in chunks:
+              chunk.unlink()
+
+          subprocess.run(["git", "add", "-A"], check=True)
+          diff = subprocess.run(["git", "diff", "--cached", "--quiet"])
+          if diff.returncode == 1:
+              subprocess.run(["git", "config", "user.name", "github-actions[bot]"], check=True)
+              subprocess.run(["git", "config", "user.email", "41898282+users.noreply.github.com"], check=True)
+              subprocess.run(["git", "commit", "-m", "Import updated AI Decorator source"], check=True)
+              subprocess.run(["git", "push", "origin", "HEAD:main"], check=True)
+          elif diff.returncode != 0:
+              raise RuntimeError("Could not inspect staged changes")
+          PYCODE
+
   build:
+    name: ${{ matrix.config.name }}
+    needs: [import]
     strategy:
       fail-fast: false
       matrix:
@@ -24,10 +94,11 @@ jobs:
           - name: iOS
             os: macos-latest
             target: iOS
-    name: ${{ matrix.config.name }}
     runs-on: ${{ matrix.config.os }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: main
       - name: Fill in mod id and developer from the repo owner
         shell: bash
         env:
@@ -42,7 +113,7 @@ jobs:
   package:
     name: Package builds
     runs-on: ubuntu-latest
-    needs: ['build']
+    needs: [build]
     steps:
       - uses: geode-sdk/build-geode-mod/combine@main
         id: build
